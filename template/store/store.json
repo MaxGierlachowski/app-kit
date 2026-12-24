@@ -1,0 +1,13 @@
+{
+  "bundleId": "io.mxgi.kittemplate",
+  "locales": ["en-US", "de-DE"],
+  "privacyUrl": "https://maxgierlachowski.github.io/kit-template/privacy.html",
+  "supportUrl": "https://maxgierlachowski.github.io/kit-template/",
+  "marketingUrl": "https://maxgierlachowski.github.io/kit-template/",
+  "ios": { "primaryCategory": "UTILITIES", "screenshots": { "APP_IPHONE_67": "screenshots/ios" } },
+  "android": {
+    "defaultLanguage": "en-US",
+    "contactWebsite": "https://maxgierlachowski.github.io/kit-template/",
+    "images": { "phoneScreenshots": "screenshots/android" }
+  }
+}

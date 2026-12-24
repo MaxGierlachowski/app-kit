@@ -25,9 +25,17 @@
       "types": "./dist/server.d.ts",
       "default": "./dist/server.js"
     },
+    "./sqlite": {
+      "types": "./dist/sqlite.d.ts",
+      "default": "./dist/sqlite.js"
+    },
     "./native": {
       "types": "./dist/native.d.ts",
       "default": "./dist/native.js"
+    },
+    "./device": {
+      "types": "./dist/device.d.ts",
+      "default": "./dist/device.js"
     },
     "./screens": {
       "types": "./dist/screens.d.ts",
@@ -59,8 +67,11 @@
   },
   "peerDependencies": {
     "expo": ">=58",
+    "expo-application": "*",
+    "expo-device": "*",
     "expo-file-system": "*",
     "expo-intent-launcher": "*",
+    "expo-localization": "*",
     "expo-router": "*",
     "react": "*",
     "react-native": "*"
@@ -69,10 +80,19 @@
     "expo": {
       "optional": true
     },
+    "expo-application": {
+      "optional": true
+    },
+    "expo-device": {
+      "optional": true
+    },
     "expo-file-system": {
       "optional": true
     },
     "expo-intent-launcher": {
+      "optional": true
+    },
+    "expo-localization": {
       "optional": true
     },
     "expo-router": {
@@ -92,8 +112,11 @@
     "@types/node": "^24.19.5",
     "@types/react": "~19.2",
     "expo": "~58.1.1",
+    "expo-application": "~58.1",
+    "expo-device": "~58.0",
     "expo-file-system": "~58.0",
     "expo-intent-launcher": "~58.0",
+    "expo-localization": "~58.0",
     "expo-router": "~58.0.34",
     "react": "^19.3.0",
     "react-native": "^0.88.1",

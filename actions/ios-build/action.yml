@@ -1,9 +1,12 @@
 name: iOS build
 description: >-
-  Builds an Expo app after `expo prebuild --platform ios`, unsigned to check that it compiles, or signed with the shared
-  distribution certificate and uploaded to TestFlight. Set EXPO_PUBLIC_* in the env of the job.
+  Builds an Expo app for iPhone and iPad or Apple TV after `expo prebuild --platform ios`: unsigned to check that it
+  compiles, or signed with the shared distribution certificate and uploaded to TestFlight. The App Store profiles of the
+  app and its extensions are found or created, with the capabilities their entitlements need. Set EXPO_PUBLIC_* in the
+  env of the job.
 inputs:
-  mode: { description: check or upload, required: false, default: check }
+  mode: { description: 'check, sign (everything but the upload) or upload', required: false, default: check }
+  platform: { description: ios or tvos, required: false, default: ios }
   directory: { description: Directory of the Expo app, required: false, default: app }
   build-number: { description: 'CFBundleVersion, default the one of app.json', required: false, default: '' }
   team-id: { description: Apple team, required: false, default: '' }
@@ -18,6 +21,7 @@ runs:
     - shell: bash
       env:
         MODE: ${{ inputs.mode }}
+        PLATFORM: ${{ inputs.platform }}
         APP_DIRECTORY: ${{ inputs.directory }}
         BUILD_NUMBER: ${{ inputs.build-number }}
         APPLE_TEAM_ID: ${{ inputs.team-id }}

@@ -1,14 +1,25 @@
 #!/usr/bin/env bash
-# ios-build.sh check | upload, see action.yml. Run from the root of the repository, on a GitHub runner.
+# ios-build.sh check | sign | upload, see action.yml. Run from the root of the repository, on a GitHub runner.
 set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
 cd "${APP_DIRECTORY:-app}/ios"
+mode=${1:-check}
+case "$mode" in check | sign | upload) ;; *) echo "::error::Unknown mode $mode"; exit 1 ;; esac
+platform=${PLATFORM:-ios}
+case "$platform" in ios) destination=iOS ;; tvos) destination=tvOS ;; *) echo "::error::Unknown platform $platform"; exit 1 ;; esac
 
 workspace=$(ls -d *.xcworkspace | head -1)
 scheme=${workspace%.xcworkspace}
-[ -z "${BUILD_NUMBER:-}" ] || /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" "$scheme/Info.plist"
-build=(-workspace "$workspace" -scheme "$scheme" -configuration Release -destination generic/platform=iOS -quiet)
+if [ -n "${BUILD_NUMBER:-}" ]; then
+  # Extensions (folders next to the app with an Info.plist of their own) need the number of the app.
+  for plist in */Info.plist; do
+    case "$plist" in Pods/* | build/*) continue ;; esac
+    /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" "$plist"
+  done
+fi
+build=(-workspace "$workspace" -scheme "$scheme" -configuration Release -destination "generic/platform=$destination" -quiet)
 
-if [ "${1:-check}" = check ]; then
+if [ "$mode" = check ]; then
   xcodebuild "${build[@]}" CODE_SIGNING_ALLOWED=NO build
   exit
 fi
@@ -59,20 +70,25 @@ case "$ASC_KEY_P8" in
 esac
 archive="$tmp/$scheme.xcarchive"
 
-# Archive unsigned: automatic signing would want a development profile, which needs a registered device.
-# The export below signs for App Store Connect with the certificate and an App Store profile that Xcode fetches.
-xcodebuild "${build[@]}" -archivePath "$archive" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGNING_ALLOWED=NO archive
+# Signed while it is archived, with the App Store profile of every target: an unsigned archive would lose its entitlements
+# (push, app groups), and automatic signing would want a development profile, which needs a registered device.
+ASC_KEY_P8=$(cat "$key")
+export ASC_KEY_P8
+profiles=$(node "$here/profiles.mjs" "$scheme.xcodeproj" "$platform")
+xcodebuild "${build[@]}" -archivePath "$archive" archive
 
+[ "$mode" = upload ] && deliver=upload || deliver=export
 cat > "$tmp/export.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
   <key>method</key><string>app-store-connect</string>
-  <key>destination</key><string>upload</string>
+  <key>destination</key><string>$deliver</string>
   <key>teamID</key><string>$APPLE_TEAM_ID</string>
-  <key>signingStyle</key><string>automatic</string>
+  <key>signingStyle</key><string>manual</string>
   <key>signingCertificate</key><string>Apple Distribution</string>
+  <key>provisioningProfiles</key><dict>$profiles</dict>
   <key>uploadSymbols</key><true/>
   <key>manageAppVersionAndBuildNumber</key><false/>
 </dict>
@@ -80,4 +96,12 @@ cat > "$tmp/export.plist" <<EOF
 EOF
 xcodebuild -exportArchive -archivePath "$archive" -exportOptionsPlist "$tmp/export.plist" -exportPath "$tmp/export" \
   -allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
-echo "Build $(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$scheme/Info.plist") uploaded. It shows up in TestFlight once Apple has processed it."
+build_number=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$scheme/Info.plist")
+if [ "$mode" = sign ]; then
+  unzip -q "$tmp"/export/*.ipa -d "$tmp/ipa"
+  codesign --verify --deep --strict "$tmp"/ipa/Payload/*.app
+  codesign -d --entitlements - --xml "$tmp"/ipa/Payload/*.app 2> /dev/null | plutil -p -
+  echo "Build $build_number is signed for App Store Connect. Nothing was uploaded."
+else
+  echo "Build $build_number uploaded. It shows up in TestFlight once Apple has processed it."
+fi

@@ -15,16 +15,19 @@ npm install https://github.com/MaxGierlachowski/app-kit/releases/download/v0.1.0
 | `@mxgi/app-kit/analytics` | anywhere | `createAnalytics`: consent, queue, sending |
 | `@mxgi/app-kit/updates` | anywhere | `createUpdater`: is there a newer version for this copy, when to ask |
 | `@mxgi/app-kit/native` | Expo apps | `createAppUpdater`, `useUpdatePrompt`, `useAnalyticsState`, `watchVisits` |
+| `@mxgi/app-kit/device` | Expo apps | `deviceFacts`: app version, country and device for `createAnalytics`, needs expo-application, expo-device and expo-localization |
 | `@mxgi/app-kit/screens` | Expo Router apps | `useScreenViews` |
 | `@mxgi/app-kit/apk-update` | Android | `createApkUpdater`: updates from GitHub releases, needs expo-file-system and expo-intent-launcher |
 | `@mxgi/app-kit/chatwoot` | anywhere | `createChatwoot`: contact, messages, sending |
-| `@mxgi/app-kit/server` | Node | the same, signed (HMAC), plus the webhook |
-| `@mxgi/app-kit/app.plugin.js` | app.json | `itms-beta` for iOS, `{ "androidSigning": true }` for the upload key |
+| `@mxgi/app-kit/server` | Node | the same, signed (HMAC), plus the webhook; `clientIp`, `Limiter`, `tooMany` for rate limits; `createFcm` for push |
+| `@mxgi/app-kit/sqlite` | Node | `openSqlite`: a database file only the server can read |
+| `@mxgi/app-kit/app.plugin.js` | app.json | `itms-beta` for iOS, `androidSigning` for the upload key, `privacy` for the privacy manifest of iOS |
 
 `template/` shows all of it in a small app. Start a new one with `npm run new-app -- "App Name" ../app-name`.
 
-GitHub Actions, used as `MaxGierlachowski/app-kit/actions/<name>@v0.1.0`: `android-signing`, `play-upload`, `ios-build`,
-`update-feed`. Their inputs are described in each `action.yml`.
+GitHub Actions, used as `MaxGierlachowski/app-kit/actions/<name>@v0.1.0`: `android-signing`, `play-upload`, `ios-build`
+(iPhone, iPad and Apple TV), `update-feed`, `store-listing` (texts and pictures of both stores,
+[folder layout](actions/store-listing/README.md)). Their inputs are described in each `action.yml`.
 
 ## Change something here
 
@@ -36,6 +39,7 @@ Versions follow semver: a major version means an app has to change something.
 
 ## Rules
 
+- Node 24 and Java 21 in every app and workflow.
 - Something moves here once two apps need it. Design, texts and events of one app never do.
 - Everything an app might need differently is an option. No option for something nobody uses.
 - Storage keys belong to the apps and must stay as they are, or people get asked for their consent again.

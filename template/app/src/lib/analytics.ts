@@ -1,10 +1,7 @@
-import { createAnalytics, describeDevice } from '@mxgi/app-kit/analytics'
+import { createAnalytics } from '@mxgi/app-kit/analytics'
+import { deviceFacts } from '@mxgi/app-kit/device'
 import { useAnalyticsState } from '@mxgi/app-kit/native'
-import * as Application from 'expo-application'
-import * as Device from 'expo-device'
-import { getLocales } from 'expo-localization'
 import Storage from 'expo-sqlite/kv-store'
-import { Platform } from 'react-native'
 
 /** Opt-in usage data. Never track names, addresses or what people write. */
 export const analytics = createAnalytics({
@@ -15,15 +12,7 @@ export const analytics = createAnalytics({
   enabled: false,
   storage: Storage,
   storageKey: 'kit-template-analytics',
-  ...describeDevice({
-    app: 'kit-template',
-    release: `${Application.nativeApplicationVersion} (${Application.nativeBuildVersion})`,
-    country: getLocales()[0]?.regionCode,
-    os: Platform.OS === 'ios' ? 'ios' : 'android',
-    osVersion: Device.osVersion,
-    brand: Device.brand,
-    model: Device.modelName,
-  }),
+  ...deviceFacts('kit-template'),
 })
 
 export const useAnalytics = () => useAnalyticsState(analytics)

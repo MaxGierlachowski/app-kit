@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'
 import { test } from 'node:test'
 
 const require = createRequire(import.meta.url)
-const { addUploadSigning } = require('../app.plugin.js')
+const { addPrivacy, addUploadSigning } = require('../app.plugin.js')
 const gradle = `android {
     signingConfigs {
         debug {
@@ -30,6 +30,20 @@ test('release builds use the upload key only when the environment has it', () =>
   assert.match(signed, /storeType 'pkcs12'/)
   assert.equal(addUploadSigning(signed), signed, 'twice is once')
   assert.throws(() => addUploadSigning('android {}'))
+})
+
+test('the privacy manifest: usage data is never linked, own entries of the app stay', () => {
+  const own = { NSPrivacyAccessedAPITypes: ['x'], NSPrivacyCollectedDataTypes: ['y'] }
+  const manifest = addPrivacy(own, { analytics: true, linked: ['EmailAddress'], unlinked: ['CustomerSupport'] })
+  assert.deepEqual(manifest.NSPrivacyAccessedAPITypes, ['x'])
+  assert.equal(manifest.NSPrivacyTracking, false)
+  const short = (name) => name.replace(/NSPrivacyCollectedDataType(Purpose)?/, '')
+  assert.deepEqual(
+    manifest.NSPrivacyCollectedDataTypes.slice(1).map((t) => [short(t.NSPrivacyCollectedDataType), t.NSPrivacyCollectedDataTypeLinked, ...t.NSPrivacyCollectedDataTypePurposes.map(short)]),
+    [['EmailAddress', true, 'AppFunctionality'], ['CustomerSupport', false, 'AppFunctionality'], ['ProductInteraction', false, 'Analytics'], ['DeviceID', false, 'Analytics']],
+  )
+  assert.equal(manifest.NSPrivacyCollectedDataTypes[0], 'y')
+  assert.throws(() => addPrivacy({}, { linked: ['Email'] }), /Email/)
 })
 
 test('the package names every file it exports', () => {
