@@ -1,0 +1,39 @@
+name: Store listing
+description: >-
+  Brings App Store Connect and Google Play to what the store folder of the repository says: texts, addresses, categories,
+  age rating, review details and pictures (README.md next to this file). Only sends what differs. Selects no build,
+  submits nothing for review and touches no release.
+inputs:
+  platforms: { description: 'all, or some of ios,tvos,android', required: false, default: all }
+  only: { description: 'all, texts or screenshots (with icon and feature graphic)', required: false, default: all }
+  dry-run: { description: Only say what would change, required: false, default: 'false' }
+  directory: { description: The store folder, required: false, default: store }
+  version: { description: 'Version of the App Store page, default the one in app/app.json', required: false, default: '' }
+  hold-review: { description: 'Google Play: save without sending the changes for review (only with managed publishing)', required: false, default: 'false' }
+  review-phone: { description: 'Phone for App Review, default the one Apple already has', required: false, default: '' }
+  review-demo-user: { description: Demo account for App Review, required: false, default: '' }
+  review-demo-password: { description: Its password, required: false, default: '' }
+  asc-key-id: { description: App Store Connect API key (team key with the Admin role), required: false, default: '' }
+  asc-issuer-id: { description: Its issuer, required: false, default: '' }
+  asc-key: { description: 'Content of the .p8 file, or its base64', required: false, default: '' }
+  service-account: { description: JSON key of a Google Play service account, required: false, default: '' }
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        PLATFORMS: ${{ inputs.platforms }}
+        ONLY: ${{ inputs.only }}
+        DRY_RUN: ${{ inputs.dry-run }}
+        STORE_DIRECTORY: ${{ inputs.directory }}
+        APP_VERSION: ${{ inputs.version }}
+        HOLD_REVIEW: ${{ inputs.hold-review }}
+        REVIEW_PHONE: ${{ inputs.review-phone }}
+        REVIEW_DEMO_USER: ${{ inputs.review-demo-user }}
+        REVIEW_DEMO_PASSWORD: ${{ inputs.review-demo-password }}
+        ASC_KEY_ID: ${{ inputs.asc-key-id }}
+        ASC_ISSUER_ID: ${{ inputs.asc-issuer-id }}
+        ASC_KEY_P8: ${{ inputs.asc-key }}
+        PLAY_SERVICE_ACCOUNT_JSON: ${{ inputs.service-account }}
+        SCRIPT: ${{ github.action_path }}/listing.mjs
+      run: node "$SCRIPT"

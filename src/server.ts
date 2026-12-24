@@ -1,8 +1,10 @@
-/** The Node side of the support chat: signs identities for Chatwoot and reads its webhook. */
+/** The Node side: signs identities for Chatwoot and reads its webhook, rate limits (./security.ts) and push (./push.ts). */
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { createChatwoot, inboxUrl } from './chatwoot.ts'
 
 export * from './chatwoot.ts'
+export * from './push.ts'
+export * from './security.ts'
 
 export type SupportConfig = {
   /** Chatwoot's address, for example https://support.example */

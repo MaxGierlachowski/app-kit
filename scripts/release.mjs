@@ -7,7 +7,7 @@ import { bump } from './bump.mjs'
 
 const version = process.argv[2]
 const root = new URL('..', import.meta.url)
-for (const file of ['template/app/package.json', ...['ci', 'ios', 'play'].map((w) => `template/.github/workflows/${w}.yml`)]) {
+for (const file of ['template/app/package.json', ...['ci', 'ios', 'play', 'store'].map((w) => `template/.github/workflows/${w}.yml`)]) {
   const url = new URL(file, root)
   writeFileSync(url, bump(readFileSync(url, 'utf8'), version))
 }

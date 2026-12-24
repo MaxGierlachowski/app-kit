@@ -1,0 +1,25 @@
+name: Store listing
+# Started by hand: brings App Store Connect and Google Play to the texts and pictures in store/. Submits nothing for review.
+on:
+  workflow_dispatch:
+    inputs:
+      platforms: { description: Which stores, type: choice, options: [all, ios, android], default: all }
+      only: { description: What, type: choice, options: [all, texts, screenshots], default: all }
+      dry-run: { description: Only show what would change, type: boolean, default: true }
+permissions: { contents: read }
+concurrency: { group: store-listing }
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: MaxGierlachowski/app-kit/actions/store-listing@v0.2.0
+        with:
+          platforms: ${{ inputs.platforms }}
+          only: ${{ inputs.only }}
+          dry-run: ${{ inputs.dry-run }}
+          asc-key-id: ${{ secrets.ASC_KEY_ID }}
+          asc-issuer-id: ${{ secrets.ASC_ISSUER_ID }}
+          asc-key: ${{ secrets.ASC_KEY_P8 }}
+          service-account: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}

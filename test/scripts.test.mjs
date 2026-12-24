@@ -27,7 +27,7 @@ test('a new app gets its own names and the current kit', () => {
 
 test('the template uses the actions of this version', () => {
   const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
-  for (const file of ['ios.yml', 'play.yml', 'ci.yml']) {
+  for (const file of ['ios.yml', 'play.yml', 'ci.yml', 'store.yml']) {
     const text = readFileSync(new URL(`../template/.github/workflows/${file}`, import.meta.url), 'utf8')
     assert.equal(bump(text, version), text, `${file}: run node scripts/release.mjs`)
   }

@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'
 import { test } from 'node:test'
 
 const require = createRequire(import.meta.url)
-const { addUploadSigning } = require('../app.plugin.js')
+const { addPrivacy, addUploadSigning } = require('../app.plugin.js')
 const gradle = `android {
     signingConfigs {
         debug {
@@ -30,6 +30,29 @@ test('release builds use the upload key only when the environment has it', () =>
   assert.match(signed, /storeType 'pkcs12'/)
   assert.equal(addUploadSigning(signed), signed, 'twice is once')
   assert.throws(() => addUploadSigning('android {}'))
+})
+
+test('the privacy manifest: each type once, with everything it is used for', () => {
+  const type = (name, linked, ...purposes) => ({
+    NSPrivacyCollectedDataType: `NSPrivacyCollectedDataType${name}`,
+    NSPrivacyCollectedDataTypeLinked: linked,
+    NSPrivacyCollectedDataTypeTracking: false,
+    NSPrivacyCollectedDataTypePurposes: purposes.map((purpose) => `NSPrivacyCollectedDataTypePurpose${purpose}`),
+  })
+  const own = { NSPrivacyAccessedAPITypes: ['x'], NSPrivacyCollectedDataTypes: [type('PurchaseHistory', true, 'Analytics')] }
+  assert.deepEqual(addPrivacy(own, { analytics: true, linked: ['EmailAddress', 'PurchaseHistory'], unlinked: ['CustomerSupport', 'DeviceID'] }), {
+    NSPrivacyAccessedAPITypes: ['x'],
+    NSPrivacyTracking: false,
+    NSPrivacyCollectedDataTypes: [
+      type('PurchaseHistory', true, 'Analytics', 'AppFunctionality'),
+      type('EmailAddress', true, 'AppFunctionality'),
+      type('CustomerSupport', false, 'AppFunctionality'),
+      type('DeviceID', false, 'AppFunctionality', 'Analytics'),
+      type('ProductInteraction', false, 'Analytics'),
+    ],
+  })
+  assert.deepEqual(addPrivacy(undefined, { analytics: 'linked' }).NSPrivacyCollectedDataTypes, [type('ProductInteraction', true, 'Analytics'), type('DeviceID', true, 'Analytics')])
+  assert.throws(() => addPrivacy({}, { linked: ['Email'] }), /Email/)
 })
 
 test('the package names every file it exports', () => {

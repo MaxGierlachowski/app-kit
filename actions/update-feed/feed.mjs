@@ -1,8 +1,8 @@
 // See action.yml. Runs on Node 20 and newer without any package.
-import { createPrivateKey, sign } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
+import { apple, appleApp, playClient } from '../lib/stores.mjs'
 
 const BRANCH = 'app-updates'
 const FILE = 'updates.json'
@@ -45,51 +45,22 @@ export function progress(rows, build) {
   return own && rows.some((r) => r.installable && byAge(r, own) <= 0) ? 'ready' : 'waiting'
 }
 
-function jwt(header, claims, key) {
-  const b64 = (value) => Buffer.from(JSON.stringify(value)).toString('base64url')
-  const now = Math.floor(Date.now() / 1000)
-  const body = `${b64({ typ: 'JWT', ...header })}.${b64({ iat: now, exp: now + 600, ...claims })}`
-  return `${body}.${sign('sha256', Buffer.from(body), { key: createPrivateKey(key), dsaEncoding: 'ieee-p1363' }).toString('base64url')}`
-}
-
 async function json(url, options) {
   const res = await fetch(url, options)
   if (!res.ok) throw new Error(`${url.split('?')[0]}: HTTP ${res.status}`)
-  // Google Play answers with an empty body for a track that never had a release.
-  const text = await res.text()
-  return text.trim() ? JSON.parse(text) : {}
+  return res.json()
 }
 
 const env = process.env
 
-/** A new token per call: waiting for Apple takes longer than one lives. */
-function apple(path) {
-  const key = env.ASC_KEY_P8.includes('BEGIN') ? env.ASC_KEY_P8 : Buffer.from(env.ASC_KEY_P8, 'base64').toString('utf8')
-  const token = jwt({ alg: 'ES256', kid: env.ASC_KEY_ID }, { iss: env.ASC_ISSUER_ID, aud: 'appstoreconnect-v1' }, key)
-  return json(`https://api.appstoreconnect.apple.com${path}`, { headers: { authorization: `Bearer ${token}` } })
-}
-
-async function appIdOf(bundleId) {
-  const app = (await apple(`/v1/apps?filter[bundleId]=${encodeURIComponent(bundleId)}`)).data.find((a) => a.attributes.bundleId === bundleId)
-  if (!app) throw new Error(`${bundleId} not found in App Store Connect`)
-  return app.id
-}
-
 const builds = async (app, platform) =>
-  readBuilds(await apple(`/v1/builds?filter[app]=${app}&filter[preReleaseVersion.platform]=${PLATFORMS[platform]}&sort=-uploadedDate&limit=20&include=preReleaseVersion,buildBetaDetail`))
+  readBuilds(await apple('GET', `/v1/builds?filter[app]=${app}&filter[preReleaseVersion.platform]=${PLATFORMS[platform]}&sort=-uploadedDate&limit=20&include=preReleaseVersion,buildBetaDetail`))
 
 /** The version code on Google Play: production once it exists, so its users never hear of a test version. */
 export async function playVersion(packageName) {
-  const account = JSON.parse(env.PLAY_SERVICE_ACCOUNT_JSON)
-  const claims = { iss: account.client_email, scope: 'https://www.googleapis.com/auth/androidpublisher', aud: 'https://oauth2.googleapis.com/token' }
-  const { access_token } = await json('https://oauth2.googleapis.com/token', {
-    method: 'POST',
-    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: jwt({ alg: 'RS256' }, claims, account.private_key) }),
-  })
+  const play = await playClient(packageName)
   for (const track of ['production', 'internal']) {
-    const { releases = [] } = await json(`https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${packageName}/tracks/${track}/releases`, {
-      headers: { authorization: `Bearer ${access_token}` },
-    })
+    const { releases = [] } = await play('GET', `/tracks/${track}/releases`)
     const codes = releases.filter((r) => r.releaseLifecycleState === 'RELEASE_LIFECYCLE_STATE_PUBLISHED').flatMap((r) => r.activeArtifacts ?? []).map((a) => Number(a.versionCode))
     if (codes.length) return String(Math.max(...codes))
   }
@@ -154,7 +125,7 @@ async function main() {
   const feed = { ...(old.id === id ? old : {}), id }
   const keep = (store) => (error) => console.log(`::warning::${store} not read, keeping the last numbers: ${error.message}`)
 
-  const app = env.ASC_KEY_P8 && (await appIdOf(id).catch(keep('App Store Connect')))
+  const app = env.ASC_KEY_P8 && (await appleApp(id).then((a) => a.id, keep('App Store Connect')))
   if (app) {
     if (env.WAIT_FOR && !(await waitFor(app, platforms, env.WAIT_FOR))) {
       console.log(`::warning title=Build not announced::Testers cannot install build ${env.WAIT_FOR} yet. Is it assigned to a group? Run this again once it is.`)

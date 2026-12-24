@@ -18,7 +18,11 @@
       "allowBackup": false,
       "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"]
     },
-    "plugins": ["expo-router", "expo-sqlite", ["@mxgi/app-kit/app.plugin.js", { "androidSigning": true }]],
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      ["@mxgi/app-kit/app.plugin.js", { "androidSigning": true, "privacy": { "analytics": true } }]
+    ],
     "experiments": { "typedRoutes": true, "reactCompiler": true }
   }
 }

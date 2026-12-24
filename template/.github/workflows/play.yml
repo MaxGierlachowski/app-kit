@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v4
-      - uses: MaxGierlachowski/app-kit/actions/android-signing@v0.1.1
+      - uses: MaxGierlachowski/app-kit/actions/android-signing@v0.2.0
         with:
           keystore: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           store-password: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -27,7 +27,7 @@ jobs:
         working-directory: app
       - run: ./gradlew bundleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --no-daemon
         working-directory: app/android
-      - uses: MaxGierlachowski/app-kit/actions/play-upload@v0.1.1
+      - uses: MaxGierlachowski/app-kit/actions/play-upload@v0.2.0
         with:
           package: io.mxgi.kittemplate
           name: kit-template-${{ github.run_number }}
