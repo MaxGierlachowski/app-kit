@@ -7,7 +7,7 @@ Screens, texts and colors stay in the apps.
 ## Use
 
 ```bash
-npm install https://github.com/MaxGierlachowski/app-kit/releases/download/v0.1.0/mxgi-app-kit-0.1.0.tgz
+npm install https://github.com/MaxGierlachowski/app-kit/releases/download/v0.2.0/mxgi-app-kit-0.2.0.tgz
 ```
 
 | Import | For | What |
@@ -25,7 +25,7 @@ npm install https://github.com/MaxGierlachowski/app-kit/releases/download/v0.1.0
 
 `template/` shows all of it in a small app. Start a new one with `npm run new-app -- "App Name" ../app-name`.
 
-GitHub Actions, used as `MaxGierlachowski/app-kit/actions/<name>@v0.1.0`: `android-signing`, `play-upload`, `ios-build`
+GitHub Actions, used as `MaxGierlachowski/app-kit/actions/<name>@v0.2.0`: `android-signing`, `play-upload`, `ios-build`
 (iPhone, iPad and Apple TV), `update-feed`, `store-listing` (texts and pictures of both stores,
 [folder layout](actions/store-listing/README.md)). Their inputs are described in each `action.yml`.
 
