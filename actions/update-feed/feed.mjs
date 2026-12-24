@@ -55,7 +55,9 @@ function jwt(header, claims, key) {
 async function json(url, options) {
   const res = await fetch(url, options)
   if (!res.ok) throw new Error(`${url.split('?')[0]}: HTTP ${res.status}`)
-  return res.json()
+  // Google Play answers with an empty body for a track that never had a release.
+  const text = await res.text()
+  return text.trim() ? JSON.parse(text) : {}
 }
 
 const env = process.env
@@ -77,7 +79,7 @@ const builds = async (app, platform) =>
   readBuilds(await apple(`/v1/builds?filter[app]=${app}&filter[preReleaseVersion.platform]=${PLATFORMS[platform]}&sort=-uploadedDate&limit=20&include=preReleaseVersion,buildBetaDetail`))
 
 /** The version code on Google Play: production once it exists, so its users never hear of a test version. */
-async function playVersion(packageName) {
+export async function playVersion(packageName) {
   const account = JSON.parse(env.PLAY_SERVICE_ACCOUNT_JSON)
   const claims = { iss: account.client_email, scope: 'https://www.googleapis.com/auth/androidpublisher', aud: 'https://oauth2.googleapis.com/token' }
   const { access_token } = await json('https://oauth2.googleapis.com/token', {

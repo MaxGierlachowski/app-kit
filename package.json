@@ -1,6 +1,6 @@
 {
   "name": "@mxgi/app-kit",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "What all our Expo apps share: opt-in analytics (OpenPanel), support chat (Chatwoot), update prompts and release tooling",
   "license": "MIT",
   "author": "Maximilian Gierlachowski",

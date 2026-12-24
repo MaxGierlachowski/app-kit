@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@mxgi/app-kit": "https://github.com/MaxGierlachowski/app-kit/releases/download/v0.1.0/mxgi-app-kit-0.1.0.tgz",
+    "@mxgi/app-kit": "https://github.com/MaxGierlachowski/app-kit/releases/download/v0.1.1/mxgi-app-kit-0.1.1.tgz",
     "expo": "~58.1.1",
     "expo-application": "~58.1.2",
     "expo-constants": "~58.0.16",

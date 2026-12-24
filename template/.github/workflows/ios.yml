@@ -16,7 +16,7 @@ jobs:
         with: { node-version: 24 }
       - run: npm install --no-audit --no-fund && npx expo prebuild --platform ios
         working-directory: app
-      - uses: MaxGierlachowski/app-kit/actions/ios-build@v0.1.0
+      - uses: MaxGierlachowski/app-kit/actions/ios-build@v0.1.1
         with:
           mode: upload
           team-id: ${{ vars.APPLE_TEAM_ID || secrets.APPLE_TEAM_ID }}
@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@v4
       - id: app
         run: echo "build=$(node -p "require('./app/app.json').expo.ios.buildNumber")" >> "$GITHUB_OUTPUT"
-      - uses: MaxGierlachowski/app-kit/actions/update-feed@v0.1.0
+      - uses: MaxGierlachowski/app-kit/actions/update-feed@v0.1.1
         with:
           bundle-id: io.mxgi.kittemplate
           wait-for: ${{ steps.app.outputs.build }}
