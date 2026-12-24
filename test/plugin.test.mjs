@@ -32,17 +32,26 @@ test('release builds use the upload key only when the environment has it', () =>
   assert.throws(() => addUploadSigning('android {}'))
 })
 
-test('the privacy manifest: usage data is never linked, own entries of the app stay', () => {
-  const own = { NSPrivacyAccessedAPITypes: ['x'], NSPrivacyCollectedDataTypes: ['y'] }
-  const manifest = addPrivacy(own, { analytics: true, linked: ['EmailAddress'], unlinked: ['CustomerSupport'] })
-  assert.deepEqual(manifest.NSPrivacyAccessedAPITypes, ['x'])
-  assert.equal(manifest.NSPrivacyTracking, false)
-  const short = (name) => name.replace(/NSPrivacyCollectedDataType(Purpose)?/, '')
-  assert.deepEqual(
-    manifest.NSPrivacyCollectedDataTypes.slice(1).map((t) => [short(t.NSPrivacyCollectedDataType), t.NSPrivacyCollectedDataTypeLinked, ...t.NSPrivacyCollectedDataTypePurposes.map(short)]),
-    [['EmailAddress', true, 'AppFunctionality'], ['CustomerSupport', false, 'AppFunctionality'], ['ProductInteraction', false, 'Analytics'], ['DeviceID', false, 'Analytics']],
-  )
-  assert.equal(manifest.NSPrivacyCollectedDataTypes[0], 'y')
+test('the privacy manifest: each type once, with everything it is used for', () => {
+  const type = (name, linked, ...purposes) => ({
+    NSPrivacyCollectedDataType: `NSPrivacyCollectedDataType${name}`,
+    NSPrivacyCollectedDataTypeLinked: linked,
+    NSPrivacyCollectedDataTypeTracking: false,
+    NSPrivacyCollectedDataTypePurposes: purposes.map((purpose) => `NSPrivacyCollectedDataTypePurpose${purpose}`),
+  })
+  const own = { NSPrivacyAccessedAPITypes: ['x'], NSPrivacyCollectedDataTypes: [type('PurchaseHistory', true, 'Analytics')] }
+  assert.deepEqual(addPrivacy(own, { analytics: true, linked: ['EmailAddress', 'PurchaseHistory'], unlinked: ['CustomerSupport', 'DeviceID'] }), {
+    NSPrivacyAccessedAPITypes: ['x'],
+    NSPrivacyTracking: false,
+    NSPrivacyCollectedDataTypes: [
+      type('PurchaseHistory', true, 'Analytics', 'AppFunctionality'),
+      type('EmailAddress', true, 'AppFunctionality'),
+      type('CustomerSupport', false, 'AppFunctionality'),
+      type('DeviceID', false, 'AppFunctionality', 'Analytics'),
+      type('ProductInteraction', false, 'Analytics'),
+    ],
+  })
+  assert.deepEqual(addPrivacy(undefined, { analytics: 'linked' }).NSPrivacyCollectedDataTypes, [type('ProductInteraction', true, 'Analytics'), type('DeviceID', true, 'Analytics')])
   assert.throws(() => addPrivacy({}, { linked: ['Email'] }), /Email/)
 })
 

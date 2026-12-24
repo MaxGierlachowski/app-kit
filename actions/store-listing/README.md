@@ -18,6 +18,7 @@ store/
 {
   "bundleId": "io.example.app",
   "locales": ["de-DE", "en-US"],         // Google Play shows only these, others are removed there
+  // One address for all, or one per language: { "de-DE": "https://…", "en-US": "https://…" }
   "privacyUrl": "https://…", "supportUrl": "https://…", "marketingUrl": "https://…",
   "copyright": "2026 …",
   "review": { "firstName": "…", "lastName": "…", "email": "…", "demoAccountRequired": false },

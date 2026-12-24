@@ -10,8 +10,9 @@ const { withAppBuildGradle, withInfoPlist } = require('expo/config-plugins')
  * - privacy: what the app collects, for the privacy manifest of iOS (PrivacyInfo.xcprivacy). It has to say the same as
  *   App Privacy in App Store Connect. Nothing is used for tracking.
  *     { "analytics": true, "linked": ["EmailAddress", "CustomerSupport"], "unlinked": [] }
- *   analytics: the opt-in usage data of src/analytics.ts. linked, unlinked: data the app needs to work, by the end of
- *   Apple's names (NSPrivacyCollectedDataType…), with or without a connection to the person.
+ *   analytics: the opt-in usage data of src/analytics.ts, "linked" when something else ties its id to a person.
+ *   linked, unlinked: data the app needs to work, with or without a connection to the person, by the end of Apple's names
+ *   (NSPrivacyCollectedDataType…).
  */
 const COLLECTED = [
   ...['Name', 'EmailAddress', 'PhoneNumber', 'PhysicalAddress', 'OtherUserContactInfo', 'Health', 'Fitness', 'PaymentInfo', 'CreditInfo'],
@@ -21,27 +22,24 @@ const COLLECTED = [
   ...['EnvironmentScanning', 'Hands', 'Head', 'OtherDataTypes'],
 ]
 
-/** The app's own manifest (ios.privacyManifests in the app config) with these types added. */
+/** The app's own manifest (ios.privacyManifests in the app config) with these types added. Apple wants each type once. */
 function addPrivacy(manifest = {}, { analytics = false, linked = [], unlinked = [] }) {
-  const entry = (type, isLinked, purpose) => {
+  const types = new Map((manifest.NSPrivacyCollectedDataTypes ?? []).map((entry) => [entry.NSPrivacyCollectedDataType, entry]))
+  const add = (type, isLinked, purpose) => {
     if (!COLLECTED.includes(type)) throw new Error(`@mxgi/app-kit: Apple has no data type "${type}"`)
-    return {
-      NSPrivacyCollectedDataType: `NSPrivacyCollectedDataType${type}`,
-      NSPrivacyCollectedDataTypeLinked: isLinked,
-      NSPrivacyCollectedDataTypeTracking: false,
-      NSPrivacyCollectedDataTypePurposes: [`NSPrivacyCollectedDataTypePurpose${purpose}`],
-    }
+    const name = `NSPrivacyCollectedDataType${type}`
+    const known = types.get(name)
+    types.set(name, {
+      NSPrivacyCollectedDataType: name,
+      NSPrivacyCollectedDataTypeLinked: isLinked || (known?.NSPrivacyCollectedDataTypeLinked ?? false),
+      NSPrivacyCollectedDataTypeTracking: known?.NSPrivacyCollectedDataTypeTracking ?? false,
+      NSPrivacyCollectedDataTypePurposes: [...new Set([...(known?.NSPrivacyCollectedDataTypePurposes ?? []), `NSPrivacyCollectedDataTypePurpose${purpose}`])],
+    })
   }
-  return {
-    ...manifest,
-    NSPrivacyTracking: manifest.NSPrivacyTracking ?? false,
-    NSPrivacyCollectedDataTypes: [
-      ...(manifest.NSPrivacyCollectedDataTypes ?? []),
-      ...linked.map((type) => entry(type, true, 'AppFunctionality')),
-      ...unlinked.map((type) => entry(type, false, 'AppFunctionality')),
-      ...(analytics ? ['ProductInteraction', 'DeviceID'].map((type) => entry(type, false, 'Analytics')) : []),
-    ],
-  }
+  for (const type of linked) add(type, true, 'AppFunctionality')
+  for (const type of unlinked) add(type, false, 'AppFunctionality')
+  if (analytics) for (const type of ['ProductInteraction', 'DeviceID']) add(type, analytics === 'linked', 'Analytics')
+  return { ...manifest, NSPrivacyTracking: manifest.NSPrivacyTracking ?? false, NSPrivacyCollectedDataTypes: [...types.values()] }
 }
 
 const UPLOAD = `

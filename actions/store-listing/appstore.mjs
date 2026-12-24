@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import { apple, appleApp } from '../lib/stores.mjs'
-import { changes } from './store.mjs'
+import { changes, urlFor } from './store.mjs'
 
 const PLATFORMS = { ios: 'IOS', tvos: 'TV_OS' }
 const EDITABLE = ['PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED', 'INVALID_BINARY']
@@ -56,7 +56,7 @@ export async function uploadAppStore(store, { platforms, only, dry, version, pho
     const existing = await list(`/v1/appInfos/${info.id}/appInfoLocalizations`)
     for (const locale of config.locales) {
       const { name, subtitle } = store.texts.ios[locale]
-      const attributes = { name, subtitle, privacyPolicyUrl: config.privacyUrl }
+      const attributes = { name, subtitle, privacyPolicyUrl: urlFor(config.privacyUrl, locale) }
       const found = existing.find((l) => l.attributes.locale === locale)
       await save(`app info ${locale}`, 'appInfoLocalizations', found, found ? attributes : { locale, ...attributes }, { appInfo: rel('appInfos', info.id) })
     }
@@ -97,8 +97,8 @@ export async function uploadAppStore(store, { platforms, only, dry, version, pho
           keywords: t.keywords,
           promotionalText: t.promotional_text,
           whatsNew: first ? undefined : t.release_notes,
-          supportUrl: config.supportUrl,
-          marketingUrl: config.marketingUrl,
+          supportUrl: urlFor(config.supportUrl, locale),
+          marketingUrl: urlFor(config.marketingUrl, locale),
         }
         found = await save(`texts ${platform} ${locale}`, 'appStoreVersionLocalizations', found, found ? values : { locale, ...values }, {
           appStoreVersion: rel('appStoreVersions', current?.id),

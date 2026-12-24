@@ -70,6 +70,9 @@ export function readStore(root) {
   return store
 }
 
+/** An address, the same for every language or one each. */
+export const urlFor = (value, locale) => (value && typeof value === 'object' ? value[locale] : value)
+
 /** The attributes that differ from what the store has. Undefined ones are left alone. */
 export const changes = (current = {}, wanted) =>
   Object.fromEntries(Object.entries(wanted).filter(([key, value]) => value !== undefined && value !== (current?.[key] ?? undefined)))
