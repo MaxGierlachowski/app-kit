@@ -1,0 +1,43 @@
+name: iOS
+# Started by hand: signs the app, uploads it to TestFlight and tells installed copies once testers can install it.
+on: workflow_dispatch
+permissions: { contents: read }
+concurrency: { group: ios }
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      EXPO_PUBLIC_ANALYTICS_URL: ${{ vars.ANALYTICS_URL }}
+      EXPO_PUBLIC_ANALYTICS_SECRET: ${{ secrets.ANALYTICS_CLIENT_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm install --no-audit --no-fund && npx expo prebuild --platform ios
+        working-directory: app
+      - uses: MaxGierlachowski/app-kit/actions/ios-build@v0.1.0
+        with:
+          mode: upload
+          team-id: ${{ vars.APPLE_TEAM_ID || secrets.APPLE_TEAM_ID }}
+          asc-key-id: ${{ secrets.ASC_KEY_ID }}
+          asc-issuer-id: ${{ secrets.ASC_ISSUER_ID }}
+          asc-key: ${{ secrets.ASC_KEY_P8 }}
+          certificate: ${{ secrets.IOS_DIST_P12 }}
+          certificate-password: ${{ secrets.IOS_DIST_PASSWORD }}
+  announce:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - id: app
+        run: echo "build=$(node -p "require('./app/app.json').expo.ios.buildNumber")" >> "$GITHUB_OUTPUT"
+      - uses: MaxGierlachowski/app-kit/actions/update-feed@v0.1.0
+        with:
+          bundle-id: io.mxgi.kittemplate
+          wait-for: ${{ steps.app.outputs.build }}
+          asc-key-id: ${{ secrets.ASC_KEY_ID }}
+          asc-issuer-id: ${{ secrets.ASC_ISSUER_ID }}
+          asc-key: ${{ secrets.ASC_KEY_P8 }}

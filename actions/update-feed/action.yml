@@ -1,0 +1,34 @@
+name: Update feed
+description: >-
+  Writes updates.json, where installed copies learn about newer builds in TestFlight and on Google Play (src/updates.ts).
+  Only reads from the stores.
+inputs:
+  bundle-id: { description: Bundle id and package name, required: true }
+  wait-for: { description: Build number to wait for until testers can install it, required: false, default: '' }
+  platforms: { description: 'ios, tvos or ios,tvos', required: false, default: ios }
+  file:
+    description: Where to write the file. Empty publishes it to the branch app-updates instead, which needs contents write.
+    required: false
+    default: ''
+  published: { description: Address of the published file. What a store does not answer is kept from it, required: false, default: '' }
+  asc-key-id: { description: App Store Connect API key, required: false, default: '' }
+  asc-issuer-id: { description: Its issuer, required: false, default: '' }
+  asc-key: { description: 'Content of the .p8 file, or its base64', required: false, default: '' }
+  service-account: { description: 'Google Play service account, only needed for Android TV', required: false, default: '' }
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        BUNDLE_ID: ${{ inputs.bundle-id }}
+        WAIT_FOR: ${{ inputs.wait-for }}
+        PLATFORMS: ${{ inputs.platforms }}
+        FILE: ${{ inputs.file }}
+        PUBLISHED: ${{ inputs.published }}
+        ASC_KEY_ID: ${{ inputs.asc-key-id }}
+        ASC_ISSUER_ID: ${{ inputs.asc-issuer-id }}
+        ASC_KEY_P8: ${{ inputs.asc-key }}
+        PLAY_SERVICE_ACCOUNT_JSON: ${{ inputs.service-account }}
+        GITHUB_TOKEN: ${{ github.token }}
+        SCRIPT: ${{ github.action_path }}/feed.mjs
+      run: node "$SCRIPT"

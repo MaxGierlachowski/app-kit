@@ -1,0 +1,31 @@
+name: Android upload key
+description: Puts the shared upload key (PKCS12) where the config plugin of @mxgi/app-kit finds it (androidSigning).
+inputs:
+  keystore: { description: The key store as base64, required: false, default: '' }
+  store-password: { description: Its password, required: false, default: '' }
+  key-alias: { description: Alias of the key, required: false, default: '' }
+  key-password: { description: 'Password of the key, default the store password', required: false, default: '' }
+  required: { description: Fail without a key instead of signing with the debug key, required: false, default: 'true' }
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        KEYSTORE: ${{ inputs.keystore }}
+        STORE_PASSWORD: ${{ inputs.store-password }}
+        KEY_ALIAS: ${{ inputs.key-alias }}
+        KEY_PASSWORD: ${{ inputs.key-password }}
+        REQUIRED: ${{ inputs.required }}
+      run: |
+        if [ -z "$KEYSTORE" ] || [ -z "$STORE_PASSWORD" ]; then
+          if [ "$REQUIRED" = true ]; then echo "::error::The upload key or its password is missing in the repository secrets"; exit 1; fi
+          echo "::warning::Signed with the debug key. An APK with the upload key will not install over it."
+          exit 0
+        fi
+        printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload.p12"
+        {
+          echo "ANDROID_UPLOAD_STORE_FILE=$RUNNER_TEMP/upload.p12"
+          echo "ANDROID_UPLOAD_STORE_PASSWORD=$STORE_PASSWORD"
+          echo "ANDROID_UPLOAD_KEY_ALIAS=${KEY_ALIAS:-upload}"
+          echo "ANDROID_UPLOAD_KEY_PASSWORD=${KEY_PASSWORD:-$STORE_PASSWORD}"
+        } >> "$GITHUB_ENV"

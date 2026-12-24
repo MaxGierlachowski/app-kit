@@ -1,0 +1,47 @@
+name: Google Play upload
+description: Checks the signature of an app bundle, keeps it as an artifact and uploads it to the internal test track.
+inputs:
+  package: { description: Package name, required: true }
+  name: { description: 'File and artifact name without extension, for example bunny-sip-012', required: true }
+  release-name: { description: Name of the release in the Play Console, required: false, default: '' }
+  service-account: { description: JSON key of a service account with release rights. Empty only keeps the artifact, required: false, default: '' }
+  bundle: { description: The app bundle, required: false, default: app/android/app/build/outputs/bundle/release/app-release.aab }
+  status: { description: 'completed rolls out to the testers, draft only stores it', required: false, default: completed }
+  whats-new: { description: Directory with whatsnew-<locale> files, required: false, default: '' }
+  certificate:
+    description: SHA-256 of the upload certificate. A bundle signed with any other key is not uploaded.
+    required: false
+    default: B1:89:55:61:EE:04:8A:97:46:43:99:C8:E5:62:08:DE:4B:1A:B0:1F:50:EF:C3:C9:E1:92:57:F8:66:C7:B9:15
+runs:
+  using: composite
+  steps:
+    - id: check
+      shell: bash
+      env:
+        AAB: ${{ inputs.bundle }}
+        NAME: ${{ inputs.name }}
+        EXPECTED: ${{ inputs.certificate }}
+        HAS_ACCOUNT: ${{ inputs.service-account != '' }}
+      run: |
+        actual=$(keytool -printcert -jarfile "$AAB" | awk '/SHA256:/ {print $2; exit}')
+        echo "Signed with SHA-256 $actual, $(du -h "$AAB" | cut -f1)"
+        if [ "$actual" != "$EXPECTED" ]; then echo "::error::The bundle is not signed with the shared upload key ($EXPECTED)"; exit 1; fi
+        mv "$AAB" "$RUNNER_TEMP/$NAME.aab"
+        echo "file=$RUNNER_TEMP/$NAME.aab" >> "$GITHUB_OUTPUT"
+        echo "upload=$HAS_ACCOUNT" >> "$GITHUB_OUTPUT"
+        [ "$HAS_ACCOUNT" = true ] || echo "::warning::No service account: the bundle is only kept as an artifact."
+    - uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.name }}-play
+        path: ${{ steps.check.outputs.file }}
+        retention-days: 30
+    - if: steps.check.outputs.upload == 'true'
+      uses: r0adkll/upload-google-play@v1.1.3
+      with:
+        serviceAccountJsonPlainText: ${{ inputs.service-account }}
+        packageName: ${{ inputs.package }}
+        releaseFiles: ${{ steps.check.outputs.file }}
+        releaseName: ${{ inputs.release-name || inputs.name }}
+        track: internal
+        status: ${{ inputs.status }}
+        whatsNewDirectory: ${{ inputs.whats-new }}

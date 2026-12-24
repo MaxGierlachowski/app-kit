@@ -1,0 +1,102 @@
+{
+  "name": "@mxgi/app-kit",
+  "version": "0.1.0",
+  "description": "What all our Expo apps share: opt-in analytics (OpenPanel), support chat (Chatwoot), update prompts and release tooling",
+  "license": "MIT",
+  "author": "Maximilian Gierlachowski",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MaxGierlachowski/app-kit.git"
+  },
+  "exports": {
+    "./analytics": {
+      "types": "./dist/analytics.d.ts",
+      "default": "./dist/analytics.js"
+    },
+    "./updates": {
+      "types": "./dist/updates.d.ts",
+      "default": "./dist/updates.js"
+    },
+    "./chatwoot": {
+      "types": "./dist/chatwoot.d.ts",
+      "default": "./dist/chatwoot.js"
+    },
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "default": "./dist/server.js"
+    },
+    "./native": {
+      "types": "./dist/native.d.ts",
+      "default": "./dist/native.js"
+    },
+    "./screens": {
+      "types": "./dist/screens.d.ts",
+      "default": "./dist/screens.js"
+    },
+    "./apk-update": {
+      "types": "./dist/apk-update.d.ts",
+      "default": "./dist/apk-update.js"
+    },
+    "./app.plugin.js": "./app.plugin.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "android/build.gradle",
+    "android/src",
+    "ios",
+    "app.plugin.js",
+    "expo-module.config.json",
+    "THIRD-PARTY-NOTICES.md"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"test/*.test.ts\" \"test/*.test.mjs\"",
+    "prepack": "npm run build",
+    "update-apps": "node scripts/update-apps.mjs",
+    "new-app": "node scripts/new-app.mjs"
+  },
+  "peerDependencies": {
+    "expo": ">=58",
+    "expo-file-system": "*",
+    "expo-intent-launcher": "*",
+    "expo-router": "*",
+    "react": "*",
+    "react-native": "*"
+  },
+  "peerDependenciesMeta": {
+    "expo": {
+      "optional": true
+    },
+    "expo-file-system": {
+      "optional": true
+    },
+    "expo-intent-launcher": {
+      "optional": true
+    },
+    "expo-router": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-native": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/react": "~19.2",
+    "expo": "~58.1.1",
+    "expo-file-system": "~58.0",
+    "expo-intent-launcher": "~58.0",
+    "expo-router": "~58.0.34",
+    "react": "^19.3.0",
+    "react-native": "^0.88.1",
+    "typescript": "^6.0.3"
+  }
+}

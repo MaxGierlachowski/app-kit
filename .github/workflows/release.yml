@@ -1,0 +1,17 @@
+name: Release
+# A tag v1.2.3 publishes the package as a file of a GitHub release. The apps install it by its address, without a token.
+on:
+  push: { tags: ['v*'] }
+permissions: { contents: write }
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - run: npm ci && npm run typecheck && npm test && npm pack
+      - run: gh release create "$GITHUB_REF_NAME" mxgi-app-kit-*.tgz --title "$GITHUB_REF_NAME" --generate-notes --verify-tag
+        env: { GH_TOKEN: '${{ github.token }}' }

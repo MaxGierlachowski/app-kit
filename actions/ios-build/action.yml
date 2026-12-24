@@ -1,0 +1,30 @@
+name: iOS build
+description: >-
+  Builds an Expo app after `expo prebuild --platform ios`, unsigned to check that it compiles, or signed with the shared
+  distribution certificate and uploaded to TestFlight. Set EXPO_PUBLIC_* in the env of the job.
+inputs:
+  mode: { description: check or upload, required: false, default: check }
+  directory: { description: Directory of the Expo app, required: false, default: app }
+  build-number: { description: 'CFBundleVersion, default the one of app.json', required: false, default: '' }
+  team-id: { description: Apple team, required: false, default: '' }
+  asc-key-id: { description: App Store Connect API key (team key with the Admin role), required: false, default: '' }
+  asc-issuer-id: { description: Its issuer, required: false, default: '' }
+  asc-key: { description: 'Content of the .p8 file, or its base64', required: false, default: '' }
+  certificate: { description: Apple Distribution certificate (.p12) as base64, required: false, default: '' }
+  certificate-password: { description: Its password, required: false, default: '' }
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        MODE: ${{ inputs.mode }}
+        APP_DIRECTORY: ${{ inputs.directory }}
+        BUILD_NUMBER: ${{ inputs.build-number }}
+        APPLE_TEAM_ID: ${{ inputs.team-id }}
+        ASC_KEY_ID: ${{ inputs.asc-key-id }}
+        ASC_ISSUER_ID: ${{ inputs.asc-issuer-id }}
+        ASC_KEY_P8: ${{ inputs.asc-key }}
+        IOS_DIST_P12: ${{ inputs.certificate }}
+        IOS_DIST_PASSWORD: ${{ inputs.certificate-password }}
+        SCRIPT: ${{ github.action_path }}/ios-build.sh
+      run: bash "$SCRIPT" "$MODE"

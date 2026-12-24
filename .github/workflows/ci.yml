@@ -1,0 +1,56 @@
+name: CI
+# Unit tests, then a real app (template/) with the packed kit: types, bundles and the native code of both platforms.
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_call:
+permissions: { contents: read }
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm pack
+      - uses: actions/upload-artifact@v4
+        with: { name: package, path: '*.tgz' }
+  template:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: android, os: ubuntu-latest }
+          - { platform: ios, os: macos-26 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults: { run: { working-directory: template/app } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v4
+        with: { name: package, path: package }
+      - run: npm install --no-audit --no-fund "$(ls "$GITHUB_WORKSPACE"/package/*.tgz)"
+      - run: npm run typecheck
+      - run: npx expo export --platform ${{ matrix.platform }}
+      - run: npx expo prebuild --platform ${{ matrix.platform }}
+      - if: matrix.platform == 'android'
+        uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
+      - if: matrix.platform == 'android'
+        uses: gradle/actions/setup-gradle@v4
+      - if: matrix.platform == 'android'
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
+        working-directory: template/app/android
+      - if: matrix.platform == 'ios'
+        uses: ./actions/ios-build
+        with: { directory: template/app }

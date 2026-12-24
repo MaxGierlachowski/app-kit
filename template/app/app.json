@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "Kit Template",
+    "slug": "kit-template",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "kit-template",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "io.mxgi.kittemplate",
+      "buildNumber": "1",
+      "supportsTablet": false,
+      "infoPlist": { "ITSAppUsesNonExemptEncryption": false }
+    },
+    "android": {
+      "package": "io.mxgi.kittemplate",
+      "versionCode": 1,
+      "allowBackup": false,
+      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"]
+    },
+    "plugins": ["expo-router", "expo-sqlite", ["@mxgi/app-kit/app.plugin.js", { "androidSigning": true }]],
+    "experiments": { "typedRoutes": true, "reactCompiler": true }
+  }
+}
