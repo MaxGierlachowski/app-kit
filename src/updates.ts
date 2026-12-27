@@ -38,8 +38,8 @@ export type Installed = {
 }
 
 export type UpdateOffer = {
-  /** play: Google's own dialog. restart: Google Play has it downloaded. page: our question, then `urls`. */
-  kind: 'play' | 'restart' | 'page'
+  /** play: Google's own dialog. page: our question, then `urls`. */
+  kind: 'play' | 'page'
   source: UpdateSource
   /** One question per key and day. */
   key: string
@@ -48,6 +48,40 @@ export type UpdateOffer = {
   /** The store's page, the first address the device can open. */
   urls: string[]
 }
+
+/** An accepted update on its way, for a banner that stays until it is installed. */
+export type UpdateProgress = {
+  phase: 'downloading' | 'ready' | 'installing' | 'failed'
+  /** 0 to 100 while downloading, null while the size is unknown. */
+  percent: number | null
+  /** Why it failed, if known. */
+  error?: unknown
+}
+
+/** What a banner needs. Google Play (createUpdater) and the APKs from GitHub (createApkUpdater) both offer it. */
+export type ProgressSource = {
+  getProgress: () => UpdateProgress | null
+  subscribe: (listener: () => void) => () => void
+  /** The banner's button: installs what is ready, tries again what failed. */
+  proceed: () => Promise<void>
+  /** Puts away a failed update. */
+  close: () => void
+}
+
+export const percentOf = (done: number, total: number) => (total > 0 ? Math.min(100, Math.floor((done / total) * 100)) : null)
+
+/** Google Play's install status, "available" for an update nobody accepted yet, "none" for the rest. */
+export type PlayStatus = { state: string; bytes: number; total: number }
+
+/** null: nothing on its way (cancelled, installed). */
+export function playProgress({ state, bytes, total }: PlayStatus): UpdateProgress | null {
+  if (state === 'pending' || state === 'downloading') return { phase: 'downloading', percent: percentOf(bytes, total) }
+  if (state === 'downloaded') return { phase: 'ready', percent: 100 }
+  if (state === 'installing') return { phase: 'installing', percent: null }
+  if (state === 'failed') return { phase: 'failed', percent: null }
+  return null
+}
+export const sameProgress = (a: UpdateProgress | null, b: UpdateProgress | null) => a?.phase === b?.phase && a?.percent === b?.percent && a?.error === b?.error
 
 /**
  * updates.json, written by scripts/feed.mjs: what the stores have no public answer for. Every part may be missing.
@@ -68,12 +102,9 @@ const text = (value: unknown) => (typeof value === 'string' || typeof value === 
 const runsOn = (min: string, os: string) => !min || !isNewer(min, os)
 
 export function playOffer(update: { state: string; build: number; flexible: boolean }, { id }: Installed): UpdateOffer | null {
-  const build = String(update.build)
-  const offer = { source: 'play' as const, version: '', build, urls: playPage(id) }
-  // Play does not always name the version of a finished download, and there is only ever one.
-  if (update.state === 'downloaded') return { ...offer, kind: 'restart', key: 'play:restart' }
   if (update.state !== 'available') return null
-  return { ...offer, kind: update.flexible ? 'play' : 'page', key: `play:${build}` }
+  const build = String(update.build)
+  return { kind: update.flexible ? 'play' : 'page', source: 'play', key: `play:${build}`, version: '', build, urls: playPage(id) }
 }
 
 export function playTvOffer(feed: UpdateFeed | null, installed: Installed): UpdateOffer | null {
@@ -130,7 +161,7 @@ export type UpdaterOptions = {
   /** Store page country when the app is not on sale in the device's one. Empty is Apple's default (US). */
   homeCountry?: string
   play: {
-    check: () => Promise<{ state: string; build: number; flexible: boolean }>
+    check: () => Promise<PlayStatus & { build: number; flexible: boolean }>
     /** False when Google's dialog could not open. */
     start: () => Promise<boolean>
     restart: () => Promise<void>
@@ -150,19 +181,21 @@ export type UpdaterState = {
   waiting: UpdateOffer | null
   /** To show now, as a sheet or dialog of the app. Google's own dialog never appears here. */
   asking: UpdateOffer | null
+  /** Google Play loads or installs an accepted update. */
+  progress: UpdateProgress | null
 }
 
 /** One offer at a time: check finds it, present asks. The same version asks once a day at most, whatever the answer. */
 export function createUpdater(options: UpdaterOptions) {
   const { installed, getJson, feedUrl, play, storage, storageKey, checkEveryMs = 15 * 60_000 } = options
   const now = options.now ?? Date.now
-  let state: UpdaterState = { waiting: null, asking: null }
+  let state: UpdaterState = { waiting: null, asking: null, progress: null }
   let checkedAt: number | null = null
   let busy = false
   const listeners = new Set<() => void>()
 
-  const set = (next: UpdaterState) => {
-    state = next
+  const set = (change: Partial<UpdaterState>) => {
+    state = { ...state, ...change }
     for (const listener of listeners) listener()
   }
 
@@ -182,11 +215,21 @@ export function createUpdater(options: UpdaterOptions) {
     }
   }
 
+  const follow = (progress: UpdateProgress | null) => {
+    if (!sameProgress(state.progress, progress)) set({ progress, ...(progress && { waiting: null }) })
+  }
+
   async function find(): Promise<UpdateOffer | null> {
     const copy = await installed()
     if (!copy) return null
     if (copy.source === 'play') {
-      if (!copy.tv) return playOffer(await play.check(), copy)
+      if (!copy.tv) {
+        const update = await play.check()
+        // Also after a restart of the app: Play goes on loading without it.
+        const progress = playProgress(update)
+        if (progress) follow(progress)
+        return playOffer(update, copy)
+      }
       return feedUrl ? playTvOffer((await getJson(feedUrl)) as UpdateFeed, copy) : null
     }
     if (copy.source === 'testflight') {
@@ -205,7 +248,9 @@ export function createUpdater(options: UpdaterOptions) {
   /** On start and on every return to the app. Offline and on any error it stays silent; the next return tries again. */
   async function check() {
     const at = now()
-    if (busy || state.asking || (checkedAt !== null && at >= checkedAt && at - checkedAt < checkEveryMs)) return
+    const recent = checkedAt !== null && at >= checkedAt && at - checkedAt < checkEveryMs
+    // Events may get lost while the app is in the background, so an update on its way is always looked up.
+    if (busy || state.asking || (recent && !state.progress)) return
     busy = true
     try {
       const offer = await find()
@@ -218,11 +263,27 @@ export function createUpdater(options: UpdaterOptions) {
     }
   }
 
-  /** Google Play finished a download in the background. */
-  async function downloaded() {
-    const copy = await installed()
-    const offer = copy && playOffer({ state: 'downloaded', build: 0, flexible: true }, copy)
-    if (offer && !wasAsked(await asked(), offer.key, now())) set({ waiting: offer, asking: null })
+  /** Google Play reports a step of the download or the installation. */
+  const playChanged = (status: PlayStatus) => follow(playProgress(status))
+
+  async function proceed() {
+    const phase = state.progress?.phase
+    try {
+      if (phase === 'ready') {
+        follow({ phase: 'installing', percent: null })
+        await play.restart()
+      } else if (phase === 'failed') {
+        // The download may be there and only its installation failed.
+        const progress = playProgress(await play.check())
+        follow(progress)
+        if (!progress && !(await play.start())) throw new Error('Google Play did not start the update')
+      }
+    } catch (error) {
+      follow({ phase: 'failed', percent: null, error })
+    }
+  }
+  const close = () => {
+    if (state.progress?.phase === 'failed') follow(null)
   }
 
   /** Nothing is in the way right now: ask. */
@@ -242,19 +303,15 @@ export function createUpdater(options: UpdaterOptions) {
     }
   }
 
-  const dismiss = () => state.asking && set({ ...state, asking: null })
+  const dismiss = () => state.asking && set({ asking: null })
 
   /**
-   * The main button: the restart, or the store's page. False when no address could be opened (TestFlight on Apple TV).
+   * The main button: the store's page. False when no address could be opened (TestFlight on Apple TV).
    * Takes the offer, so a sheet may slide away and dismiss it first.
    */
   async function accept(offer: UpdateOffer | null = state.asking): Promise<boolean> {
     if (!offer) return true
     dismiss()
-    if (offer.kind === 'restart') {
-      await play.restart().catch(() => undefined)
-      return true
-    }
     for (const url of offer.urls) {
       try {
         await options.open(url)
@@ -268,6 +325,7 @@ export function createUpdater(options: UpdaterOptions) {
 
   return {
     getState: () => state,
+    getProgress: () => state.progress,
     subscribe(listener: () => void) {
       listeners.add(listener)
       return () => {
@@ -275,7 +333,9 @@ export function createUpdater(options: UpdaterOptions) {
       }
     },
     check,
-    downloaded,
+    playChanged,
+    proceed,
+    close,
     present,
     dismiss,
     accept,

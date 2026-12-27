@@ -7,14 +7,14 @@ Screens, texts and colors stay in the apps.
 ## Use
 
 ```bash
-npm install https://github.com/MaxGierlachowski/app-kit/releases/download/v0.2.0/mxgi-app-kit-0.2.0.tgz
+npm install https://github.com/MaxGierlachowski/app-kit/releases/download/v0.3.0/mxgi-app-kit-0.3.0.tgz
 ```
 
 | Import | For | What |
 | --- | --- | --- |
 | `@mxgi/app-kit/analytics` | anywhere | `createAnalytics`: consent, queue, sending |
 | `@mxgi/app-kit/updates` | anywhere | `createUpdater`: is there a newer version for this copy, when to ask |
-| `@mxgi/app-kit/native` | Expo apps | `createAppUpdater`, `useUpdatePrompt`, `useAnalyticsState`, `watchVisits` |
+| `@mxgi/app-kit/native` | Expo apps | `createAppUpdater`, `useUpdatePrompt`, `useUpdateProgress` (download banner, Android), `useAnalyticsState`, `watchVisits` |
 | `@mxgi/app-kit/device` | Expo apps | `deviceFacts`: app version, country and device for `createAnalytics`, needs expo-application, expo-device and expo-localization |
 | `@mxgi/app-kit/screens` | Expo Router apps | `useScreenViews` |
 | `@mxgi/app-kit/apk-update` | Android | `createApkUpdater`: updates from GitHub releases, needs expo-file-system and expo-intent-launcher |
@@ -25,14 +25,14 @@ npm install https://github.com/MaxGierlachowski/app-kit/releases/download/v0.2.0
 
 `template/` shows all of it in a small app. Start a new one with `npm run new-app -- "App Name" ../app-name`.
 
-GitHub Actions, used as `MaxGierlachowski/app-kit/actions/<name>@v0.2.0`: `android-signing`, `play-upload`, `ios-build`
+GitHub Actions, used as `MaxGierlachowski/app-kit/actions/<name>@v0.3.0`: `android-signing`, `play-upload`, `ios-build`
 (iPhone, iPad and Apple TV), `update-feed`, `store-listing` (texts and pictures of both stores,
 [folder layout](actions/store-listing/README.md)). Their inputs are described in each `action.yml`.
 
 ## Change something here
 
 1. Change it with a test. `npm run typecheck && npm test`; CI also compiles the template for Android and iOS.
-2. `node scripts/release.mjs 0.2.0`, commit, `git tag v0.2.0`, push both. The release appears on GitHub.
+2. `node scripts/release.mjs 0.3.0`, commit, `git tag v0.3.0`, push both. The release appears on GitHub.
 3. `npm run update-apps` shows which apps would change, `npm run update-apps -- --open` opens a pull request in each.
 
 Versions follow semver: a major version means an app has to change something.

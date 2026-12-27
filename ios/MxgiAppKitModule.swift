@@ -6,7 +6,7 @@ import StoreKit
 public final class MxgiAppKitModule: Module {
   public func definition() -> ModuleDefinition {
     Name("MxgiAppKit")
-    Events("onDownloaded")
+    Events("onPlayState")
 
     AsyncFunction("installed") { () async -> [String: Any] in
       [

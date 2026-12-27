@@ -26,7 +26,7 @@ class MxgiAppKitModule : Module() {
 
   private var manager: AppUpdateManager? = null
   private val listener = InstallStateUpdatedListener { state ->
-    if (state.installStatus() == InstallStatus.DOWNLOADED) sendEvent("onDownloaded")
+    sendEvent("onPlayState", status(name(state.installStatus()), state.bytesDownloaded(), state.totalBytesToDownload()))
   }
 
   /** Created on first use, so copies that do not come from Google Play never talk to it. */
@@ -38,7 +38,7 @@ class MxgiAppKitModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("MxgiAppKit")
-    Events("onDownloaded")
+    Events("onPlayState")
 
     AsyncFunction("installed") {
       val info = context.packageManager.getPackageInfo(context.packageName, 0)
@@ -55,17 +55,17 @@ class MxgiAppKitModule : Module() {
     AsyncFunction("checkPlay") { promise: Promise ->
       updates().appUpdateInfo.settle(promise) { info ->
         val state = when {
-          info.installStatus() == InstallStatus.DOWNLOADED -> "downloaded"
-          info.installStatus() in RUNNING -> "none"
+          info.installStatus() in RUNNING -> name(info.installStatus())
           info.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE -> "available"
           else -> "none"
         }
-        mapOf("state" to state, "build" to info.availableVersionCode(), "flexible" to info.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE))
+        status(state, info.bytesDownloaded(), info.totalBytesToDownload()) +
+          mapOf("build" to info.availableVersionCode(), "flexible" to info.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE))
       }
     }.runOnQueue(Queues.MAIN)
 
     // Google's dialog: true after a yes or a no, false when Play could not start the update. The download then runs in
-    // the background and ends with onDownloaded.
+    // the background and reports with onPlayState.
     AsyncFunction("startPlay") { promise: Promise ->
       val activity = appContext.currentActivity ?: throw Exceptions.MissingActivity()
       // An AppUpdateInfo starts one flow only, so this asks for a fresh one.
@@ -104,8 +104,21 @@ class MxgiAppKitModule : Module() {
     addOnCanceledListener { promise.reject(PlayUpdateException(null)) }
   }
 
+  private fun status(state: String, bytes: Long, total: Long) =
+    mapOf("state" to state, "bytes" to bytes.toDouble(), "total" to total.toDouble())
+
+  /** The names src/updates.ts knows. */
+  private fun name(status: Int) = when (status) {
+    InstallStatus.PENDING -> "pending"
+    InstallStatus.DOWNLOADING -> "downloading"
+    InstallStatus.DOWNLOADED -> "downloaded"
+    InstallStatus.INSTALLING -> "installing"
+    InstallStatus.FAILED -> "failed"
+    else -> "none"
+  }
+
   private companion object {
-    val RUNNING = setOf(InstallStatus.PENDING, InstallStatus.DOWNLOADING, InstallStatus.INSTALLING)
+    val RUNNING = setOf(InstallStatus.PENDING, InstallStatus.DOWNLOADING, InstallStatus.DOWNLOADED, InstallStatus.INSTALLING)
   }
 }
 

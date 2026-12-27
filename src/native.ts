@@ -3,7 +3,10 @@ import { type NativeModule, requireOptionalNativeModule } from 'expo'
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { AppState, Keyboard, Linking, Platform } from 'react-native'
 import type { Analytics, KeyValueStorage } from './analytics.ts'
-import { createUpdater, sourceOf, type Installed, type UpdateOffer, type Updater, type UpdaterOptions } from './updates.ts'
+import {
+  createUpdater, sourceOf, type Installed, type PlayStatus, type ProgressSource, type UpdateOffer, type UpdateProgress, type Updater,
+  type UpdaterOptions,
+} from './updates.ts'
 
 /** Coming back sooner than this (a permission dialog, a glance at another app) is the same visit. */
 const NEW_VISIT_MS = 5 * 60_000
@@ -27,10 +30,10 @@ export const useAnalyticsState = (analytics: Pick<Analytics, 'subscribe' | 'getS
   useSyncExternalStore(analytics.subscribe, analytics.getState, analytics.getState)
 
 type InstallFacts = { id: string; version: string; build: string; origin: string; country: string; tv: boolean }
-declare class AppKitModule extends NativeModule<{ onDownloaded: () => void }> {
+declare class AppKitModule extends NativeModule<{ onPlayState: (status: PlayStatus) => void }> {
   installed(): Promise<InstallFacts>
   /** Android only, like the rest. Rejects when Google Play does not know this copy. */
-  checkPlay(): Promise<{ state: 'none' | 'available' | 'downloaded'; build: number; flexible: boolean }>
+  checkPlay(): Promise<PlayStatus & { build: number; flexible: boolean }>
   startPlay(): Promise<boolean>
   completePlay(): Promise<void>
 }
@@ -100,10 +103,10 @@ export function useUpdatePrompt(updater: Updater, { enabled, calm, isCalm }: Upd
     if (!enabled) return
     void updater.check()
     const state = AppState.addEventListener('change', (next) => next === 'active' && void updater.check())
-    const downloaded = native?.addListener('onDownloaded', () => void updater.downloaded().catch(() => undefined))
+    const play = native?.addListener('onPlayState', updater.playChanged)
     return () => {
       state.remove()
-      downloaded?.remove()
+      play?.remove()
     }
   }, [updater, enabled])
 
@@ -121,3 +124,10 @@ export function useUpdatePrompt(updater: Updater, { enabled, calm, isCalm }: Upd
 
   return { asking, accept: () => updater.accept(asking), dismiss: updater.dismiss }
 }
+
+/**
+ * An accepted update on its way, for a banner above the tab bar. Only Android has one: TestFlight and the App Store load
+ * updates themselves and tell the app nothing. Google Play is followed while useUpdatePrompt is mounted.
+ */
+export const useUpdateProgress = (source: Pick<ProgressSource, 'subscribe' | 'getProgress'>): UpdateProgress | null =>
+  useSyncExternalStore(source.subscribe, source.getProgress, source.getProgress)

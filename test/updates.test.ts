@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  appStoreOffer, createUpdater, isNewer, lookupUrl, playOffer, playTvOffer, sourceOf, testFlightOffer, wasAsked, withAsked,
+  appStoreOffer, createUpdater, isNewer, lookupUrl, playOffer, playProgress, playTvOffer, sourceOf, testFlightOffer, wasAsked, withAsked,
   type Installed, type UpdateFeed, type UpdaterOptions,
 } from '../src/updates.ts'
 
@@ -33,12 +33,22 @@ test('Google Play', () => {
   assert.equal(playOffer({ state: 'none', build: 9, flexible: true }, android), null)
   assert.equal(playOffer({ state: 'available', build: 9, flexible: true }, android)?.kind, 'play')
   assert.equal(playOffer({ state: 'available', build: 9, flexible: false }, android)?.kind, 'page')
-  assert.equal(playOffer({ state: 'downloaded', build: 0, flexible: true }, android)?.kind, 'restart')
+  assert.equal(playOffer({ state: 'downloaded', build: 9, flexible: true }, android), null)
   const tv = { ...android, tv: true }
   assert.equal(playTvOffer({ id: 'app.x', play: '6' }, tv)?.key, 'play:6')
   assert.equal(playTvOffer({ id: 'app.x', play: '5' }, tv), null)
   assert.equal(playTvOffer({ id: 'other', play: '6' }, tv), null)
   assert.equal(playTvOffer(null, tv), null)
+})
+
+test('progress of Google Play', () => {
+  const at = (state: string, bytes = 0, total = 0) => playProgress({ state, bytes, total })
+  assert.deepEqual(at('pending'), { phase: 'downloading', percent: null })
+  assert.deepEqual(at('downloading', 999, 1000), { phase: 'downloading', percent: 99 })
+  assert.deepEqual(at('downloaded'), { phase: 'ready', percent: 100 })
+  assert.equal(at('installing')?.phase, 'installing')
+  assert.equal(at('failed')?.phase, 'failed')
+  for (const state of ['none', 'available']) assert.equal(at(state), null)
 })
 
 test('TestFlight', () => {
@@ -85,7 +95,7 @@ function setup(installed: Installed | null, options: Partial<UpdaterOptions> = {
     },
     feedUrl: 'feed',
     play: {
-      check: async () => ({ state: 'available', build: 6, flexible: true }),
+      check: async () => ({ state: 'available', bytes: 0, total: 0, build: 6, flexible: true }),
       start: async () => played.push('start') > 0,
       restart: async () => void played.push('restart'),
     },
@@ -108,7 +118,7 @@ test('TestFlight: finds, asks, opens, and stays quiet for a day', async () => {
   assert.equal(updater.getState().asking?.source, 'testflight')
   assert.equal(await updater.accept(), true)
   assert.deepEqual(opened, ['itms-beta://beta.itunes.apple.com/v1/app/123'])
-  assert.deepEqual(updater.getState(), { waiting: null, asking: null })
+  assert.deepEqual(updater.getState(), { waiting: null, asking: null, progress: null })
   await updater.check()
   assert.equal(requests.length, 1, 'not again within 15 minutes')
   clock.now += 20 * 60_000
@@ -156,26 +166,64 @@ test('App Store: the home country helps when the app is not on sale in the own o
   assert.equal(requests.length, 2)
 })
 
-test('Google Play: its own dialog, then the restart', async () => {
-  const { updater, played, clock } = setup(android)
+const status = (state: string, bytes = 0) => ({ state, bytes, total: 200 })
+
+test('Google Play: its own dialog, the download in percent, then the restart', async () => {
+  const { updater, played } = setup(android)
   await updater.check()
   await updater.present()
   assert.deepEqual(played, ['start'])
   assert.equal(updater.getState().asking, null)
-  await updater.downloaded()
-  await updater.present()
-  assert.equal(updater.getState().asking?.kind, 'restart')
-  await updater.accept()
+  let renders = 0
+  updater.subscribe(() => renders++)
+  for (const bytes of [100, 101, 150]) updater.playChanged(status('downloading', bytes))
+  assert.equal(updater.getProgress()?.percent, 75)
+  assert.equal(renders, 2, 'only whole percents')
+  await updater.proceed()
+  assert.deepEqual(played, ['start'], 'nothing to install yet')
+  updater.playChanged(status('downloaded'))
+  updater.close()
+  assert.equal(updater.getProgress()?.phase, 'ready', 'stays until it is installed')
+  await updater.proceed()
   assert.deepEqual(played, ['start', 'restart'])
-  clock.now += HOUR
-  await updater.downloaded()
+  assert.equal(updater.getProgress()?.phase, 'installing')
+})
+
+test('Google Play: a cancelled download disappears, a failed one can be tried again or put away', async () => {
+  const { updater, played } = setup(android)
+  updater.playChanged(status('downloading', 10))
+  updater.playChanged(status('none'))
+  assert.equal(updater.getProgress(), null)
+  updater.playChanged(status('failed'))
+  await updater.proceed()
+  assert.deepEqual(played, ['start'])
+  assert.equal(updater.getProgress(), null)
+  updater.playChanged(status('failed'))
+  updater.close()
+  assert.equal(updater.getProgress(), null)
+})
+
+test('Google Play: every return looks up an update on its way, also after a restart of the app', async () => {
+  let play = status('downloading', 20)
+  const { updater } = setup(android, {
+    play: { check: async () => ({ ...play, build: 6, flexible: true }), start: async () => true, restart: async () => { throw new Error('no') } },
+  })
+  await updater.check()
+  assert.equal(updater.getProgress()?.percent, 10)
   assert.equal(updater.getState().waiting, null)
+  play = status('downloaded')
+  await updater.check()
+  assert.equal(updater.getProgress()?.phase, 'ready')
+  await updater.proceed()
+  assert.equal(updater.getProgress()?.phase, 'failed')
+  await updater.proceed()
+  assert.equal(updater.getProgress()?.phase, 'ready', 'the download is still there')
 })
 
 test('Google Play: when its dialog cannot open, our question leads to the store', async () => {
   const opened: string[] = []
   const { updater } = setup(android, {
-    play: { check: async () => ({ state: 'available', build: 6, flexible: true }), start: async () => { throw new Error('no') }, restart: async () => undefined },
+    play: { check: async () => ({ state: 'available', bytes: 0, total: 0, build: 6, flexible: true }), start: async () => { throw new Error('no') }, restart: async () => undefined },
     open: async (url) => {
       if (url.startsWith('market:')) throw new Error('no store app')
       opened.push(url)

@@ -3,6 +3,7 @@ import { useScreenViews } from '@mxgi/app-kit/screens'
 import { Stack } from 'expo-router'
 import { useEffect } from 'react'
 import { Question } from '@/components/Question'
+import { UpdateBanner } from '@/components/UpdateBanner'
 import { analytics, useAnalytics } from '@/lib/analytics'
 import { updater } from '@/lib/updates'
 
@@ -16,6 +17,7 @@ export default function Layout() {
   return (
     <>
       <Stack />
+      <UpdateBanner />
       {askConsent && (
         <Question
           title="Hilfst du uns, die App zu verbessern?"
@@ -28,10 +30,10 @@ export default function Layout() {
       )}
       {update.asking && (
         <Question
-          title={update.asking.kind === 'restart' ? 'Update geladen' : 'Update verfügbar'}
-          text={update.asking.kind === 'restart' ? 'Starte die App neu, um es zu installieren.' : 'Eine neue Version wartet auf dich.'}
+          title="Update verfügbar"
+          text="Eine neue Version wartet auf dich."
           no="Später"
-          yes={update.asking.kind === 'restart' ? 'Neu starten' : 'Aktualisieren'}
+          yes="Aktualisieren"
           onNo={update.dismiss}
           onYes={() => void update.accept()}
         />
